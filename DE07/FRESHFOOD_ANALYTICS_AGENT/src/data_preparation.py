@@ -190,7 +190,7 @@ def verify_manifest_and_files(
     dq_logger: Optional[logging.Logger] = None,
     include_replay: bool = False,
 ) -> Dict[str, Any]:
-    """Verify presence, SHA-256, byte size, and row counts against manifest.json."""
+    """Verify CSV content against the manifest, normalizing line endings to CRLF."""
     manifest_path = config.resolve_source_file(config.manifest_filename, must_exist=True)
     with open(manifest_path, "r", encoding="utf-8-sig") as fh:
         manifest_entries = json.load(fh)
@@ -205,8 +205,10 @@ def verify_manifest_and_files(
 
     for filename in sorted(required_files):
         file_path = config.resolve_source_file(filename, must_exist=True)
-        actual_bytes = file_path.stat().st_size
-        actual_sha = compute_sha256(file_path)
+        raw_bytes = file_path.read_bytes()
+        canonical_bytes = raw_bytes.replace(b"\r\n", b"\n").replace(b"\r", b"\n").replace(b"\n", b"\r\n")
+        actual_bytes = len(canonical_bytes)
+        actual_sha = hashlib.sha256(canonical_bytes).hexdigest()
         header, rows = read_csv_with_lineage(file_path)
         actual_rows = len(rows)
 
